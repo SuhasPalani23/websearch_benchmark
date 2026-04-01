@@ -1,61 +1,61 @@
-# 🔍 Web Search Benchmark
+# Web Search Benchmark
 
-A **production-grade multi-agent framework** that benchmarks web search + LLM reasoning across **Geopolitics**, **Sports**, and **Technology** topics.
+A **multi-agent benchmarking system** that evaluates web search APIs, LLMs, and embedding models to find the **best configuration** for search + summarization workflows.
+
+Given a set of research questions, the system:
+1. Retrieves results from 5 search APIs (isolated per API)
+2. Every LLM scores each search API's results (no single-judge bias)
+3. Every LLM answers each question from merged sources
+4. Every LLM judges every other LLM's answer (anonymized, self-scores excluded)
+5. 6 embedding models are benchmarked for deduplication quality
+6. Produces a detailed HTML report with the best configuration recommendation
 
 ---
 
 ## Architecture
 
 ```
-Query Orchestrator
-       │
-       ▼
-  Retrieval Node  ──── Perplexity / Brave / Tavily / SerpAPI / OpenAI
-       │
-       ▼
-  Retrieval Auditor  ─── dedup + quality scoring
-       │
-       ▼
-  Summarization Agent  ─── all LLMs run in parallel
-       │
-       ▼
-  Evaluation Agents:
-    ├── Reasoning Trace Auditor  (fidelity score)
-    ├── Fact Verification Agent  (accuracy score)
-    └── Temporal Consistency Agent (freshness score)
-       │
-       ▼
-  Comparative Consensus Judge  ─── rankings + winner
-       │
-       ▼
-  HTML Report Generator
+Load Questions
+      |
+Retrieval (per question x per search API, isolated)
+      |
+Embedding Benchmark (6 models compared on dedup quality)
+      |
+Search Evaluation (every LLM scores all 5 APIs per question)
+      |
+Answer Phase (every LLM answers from merged results)
+      |
+Cross-Evaluation (every LLM judges every other, anonymized)
+      |
+Aggregate Rankings (best search API + best LLM + best embedding)
+      |
+HTML Report
 ```
 
 ---
 
 ## Prerequisites
 
-- Python **3.10+**
-- API keys for the providers you want to benchmark (see [Configuration](#configuration))
+- Python 3.10+
+- API keys for the providers you want to benchmark
 
 ---
 
 ## Installation
 
 ```bash
-# 1. Clone the repo
-git clone <repo-url>
-cd "Websearch benchmark"
+# Clone the repo
+git clone git@github.com:SuhasPalani23/websearch_benchmark.git
+cd websearch_benchmark
 
-# 2. Create and activate a virtual environment
+# Create and activate virtual environment
 python3 -m venv venv
-source venv/bin/activate        # macOS / Linux
-# venv\Scripts\activate.bat     # Windows
+source venv/bin/activate
 
-# 3. Install dependencies
+# Install dependencies
 pip install -r requirements.txt
 
-# 4. Configure your API keys
+# Configure API keys
 cp .env.example .env
 # Edit .env and fill in your keys
 ```
@@ -66,179 +66,177 @@ cp .env.example .env
 
 Edit `.env` with your API credentials:
 
-| Variable | Provider | Where to get it |
+| Variable | Provider | Required For |
 |---|---|---|
-| `OPENAI_API_KEY` | OpenAI (GPT-4.1, GPT-4o, o3) | [platform.openai.com/api-keys](https://platform.openai.com/api-keys) |
-| `ANTHROPIC_API_KEY` | Anthropic (Claude models) | [console.anthropic.com](https://console.anthropic.com/settings/keys) |
-| `GEMINI_API_KEY` | Google (Gemini models) | [aistudio.google.com](https://aistudio.google.com/app/apikey) |
-| `PERPLEXITY_API_KEY` | Perplexity (Sonar models) | [perplexity.ai/settings/api](https://www.perplexity.ai/settings/api) |
-| `BRAVE_API_KEY` | Brave Search | [api.search.brave.com](https://api.search.brave.com/register) |
-| `TAVILY_API_KEY` | Tavily | [tavily.com](https://tavily.com) |
-| `SERPAPI_API_KEY` | SerpAPI (Google) | [serpapi.com/dashboard](https://serpapi.com/dashboard) |
+| `OPENAI_API_KEY` | OpenAI | LLM answering + search evaluation + OpenAI web search |
+| `ANTHROPIC_API_KEY` | Anthropic | LLM answering (Claude models) |
+| `GEMINI_API_KEY` | Google | LLM answering (Gemini) + Google embedding models |
+| `PERPLEXITY_API_KEY` | Perplexity | Perplexity search retrieval |
+| `BRAVE_API_KEY` | Brave Search | Brave search retrieval |
+| `TAVILY_API_KEY` | Tavily | Tavily search retrieval |
+| `SERPAPI_API_KEY` | SerpAPI | Google News search retrieval |
 
-> **Minimum setup**: You need at least one LLM key (e.g. `ANTHROPIC_API_KEY`) and at least one search key (e.g. `PERPLEXITY_API_KEY`) to run the benchmark. Missing providers are skipped gracefully.
+Minimum: at least one LLM key + at least one search key. Missing providers are skipped.
 
 ---
 
 ## Usage
 
-### Basic run (all topics, all configured models)
 ```bash
+# Standard run (uses cached search results if available)
 python -m benchmark.main
+
+# Fresh run (clears cache, re-fetches all search results)
+python -m benchmark.main --no-cache
+
+# Open HTML report in browser when done
+python -m benchmark.main --open-report
+
+# Use custom questions
+python -m benchmark.main --questions path/to/questions.json
+
+# Save results as JSON
+python -m benchmark.main --json-output results.json
+
+# Full example
+python -m benchmark.main --no-cache --open-report --json-output results.json
 ```
 
-### Select specific topics
-```bash
-python -m benchmark.main --topics geopolitics technology
+---
+
+## Benchmark Questions
+
+Questions are defined in `benchmark/questions/benchmark_questions.json`:
+
+```json
+{
+  "questions": [
+    {
+      "id": "GEO_001",
+      "topic": "geopolitics",
+      "question": "Your research question here"
+    }
+  ]
+}
 ```
 
-### Run with 3 iterations (averaged results)
-```bash
-python -m benchmark.main --iterations 3
-```
-
-### Skip cache + open report in browser
-```bash
-python -m benchmark.main --no-cache --open-report
-```
-
-### Filter to specific models
-```bash
-python -m benchmark.main --models gpt-4o claude-sonnet-4-5 gemini-2.5-flash
-```
-
-### Save results as JSON + custom output directory
-```bash
-python -m benchmark.main --json-output results.json --output-dir ./my_reports
-```
-
-### Full example
-```bash
-python -m benchmark.main \
-  --topics geopolitics sports \
-  --iterations 3 \
-  --no-cache \
-  --open-report \
-  --json-output results.json
-```
-
-### Verify API keys
-```bash
-python test_api.py
-```
+Add or modify questions to test what matters for your use case. The system is designed to work with any research question — the search APIs and LLMs are evaluated on how well they handle whatever you throw at them.
 
 ---
 
 ## Output
 
-| File | Description |
+| Path | Contents |
 |---|---|
-| `reports/benchmark_report_YYYYMMDD_HHMMSS.html` | Full interactive HTML report |
-| `logs/benchmark.log` | Detailed execution logs |
-| `cache/*.json` | Cached search results (TTL: 24h) |
+| `reports/benchmark_report_*.html` | Full HTML report with rankings, charts, and all data |
+| `cache/*.json` | Cached search results (reused across runs, TTL: 24h) |
+| `logs/benchmark.log` | Detailed execution log |
 
-The HTML report includes:
-- **Winner summary** with justification
-- **Per-model outputs** (collapsible sections)
-- **Evaluation score tables** with color coding (green ≥8, yellow ≥6, red <6)
-- **Latency comparison** SVG chart
-- **Cost breakdown** per model
-- **Final rankings**
+### HTML Report Sections
 
----
-
-## Models Tested
-
-### Perplexity
-- `sonar-reasoning-pro`
-- `sonar-deep-research`
-
-### OpenAI
-- `gpt-4.1`
-- `gpt-4o`
-- `o3`
-
-### Anthropic
-- `claude-opus-4-5`
-- `claude-sonnet-4-5`
-- `claude-haiku-4-5-20251001`
-- `claude-sonnet-3-7`
-
-### Google Gemini
-- `gemini-2.5-pro`
-- `gemini-2.5-flash`
-- `gemini-2.0-flash`
+1. **Best Configuration** — recommended search API + LLM + embedding combo
+2. **Search API Rankings** — all 5 APIs scored by all LLMs on relevance, coverage, authority, freshness
+3. **LLM Rankings** — cross-evaluation results (every model judges every other)
+4. **Embedding Benchmark** — 6 models compared on dedup quality, latency, cost
+5. **Retrieved Sources** — per question, per API, with full URLs and dates
+6. **Search Quality Scores** — detailed per-judge, per-API scoring breakdown
+7. **Model Answers** — each LLM's answer with token usage, latency, cost
+8. **Cross-Evaluation Matrix** — compact judge-vs-target scoring grid
+9. **Performance Metrics** — latency and cost comparison charts
 
 ---
 
-## Agent Descriptions
+## Models and APIs
 
-| Agent | Role |
-|---|---|
-| **Query Orchestrator** | Generates 5 diverse, freshness-focused queries per topic per search API |
-| **Retrieval Auditor** | Deduplicates results, filters low-quality sources, scores relevance/authority/freshness |
-| **Summarization Agent** | Runs all LLMs in parallel against the top articles |
-| **Reasoning Trace Auditor** | Checks if model outputs are grounded in sources (fidelity score 0-10) |
-| **Fact Verification Agent** | Cross-checks claims against source snippets (accuracy score 0-10) |
-| **Temporal Consistency Agent** | Ensures recent context is prioritized (freshness score 0-10) |
-| **Consensus Judge** | Pairwise model comparisons, produces final rankings and winner |
-| **Performance Monitor** | Tracks latency, token usage, and cost per model |
+### Search APIs
+| API | Type | Endpoint |
+|---|---|---|
+| Perplexity (sonar) | Dedicated search | `/search` |
+| Brave Search | Dedicated search | `/res/v1/web/search` |
+| Tavily | Dedicated search | `/search` |
+| SerpAPI | Google scraper | `/search.json` |
+| OpenAI | Responses API + web_search_preview | `/v1/responses` |
 
----
+### LLMs (configurable in `config.py`)
+- **OpenAI**: o3-mini, o4-mini, gpt-5, gpt-5-mini, gpt-5-nano, gpt-4.1, gpt-4.1-mini
+- **Anthropic**: claude-opus-4-6, claude-sonnet-4-6, claude-opus-4-5, claude-sonnet-4-5, claude-opus-4-1, claude-haiku-4-5
+- **Google**: gemini-2.5-flash
 
-## Troubleshooting
-
-**`ModuleNotFoundError: No module named 'benchmark'`**
-```bash
-# Make sure you're running from the project root
-cd "Websearch benchmark"
-python -m benchmark.main
-```
-
-**`sentence-transformers` not installing**
-```bash
-# Install without it – URL-based dedup will be used as fallback
-pip install -r requirements.txt --ignore-requires-python
-# Or skip it:
-pip install $(grep -v sentence-transformers requirements.txt | grep -v numpy)
-```
-
-**Slow `sonar-deep-research` calls**
-The deep research model can take 30-120 seconds per call. This is expected. Use `--models` to exclude it for faster runs:
-```bash
-python -m benchmark.main --models gpt-4o claude-sonnet-4-5 gemini-2.5-flash
-```
-
-**All models skipped / no results**
-Check that your `.env` file is in the project root (`Websearch benchmark/`) and contains valid keys. Run `python test_api.py` to validate connectivity.
-
-**LangGraph not installed**
-The system falls back to sequential execution automatically. For the full graph experience:
-```bash
-pip install langgraph
-```
+### Embedding Models
+| Model | Backend | Cost |
+|---|---|---|
+| all-MiniLM-L6-v2 | Local (sentence-transformers) | Free |
+| bge-base-en-v1.5 | Local (sentence-transformers) | Free |
+| text-embedding-3-small | OpenAI API | $0.02/M tokens |
+| text-embedding-3-large | OpenAI API | $0.13/M tokens |
+| gemini-embedding-001 | Google API | $0.025/M tokens |
+| gemini-embedding-2-preview | Google API | $0.025/M tokens |
 
 ---
 
 ## Project Structure
 
 ```
-Websearch benchmark/
-├── benchmark/
-│   ├── agents/           # 8 specialized evaluation agents
-│   ├── retrievers/       # Search API clients (Perplexity, Brave, Tavily, SerpAPI, OpenAI)
-│   ├── models/           # LLM clients (OpenAI, Anthropic, Gemini, Perplexity)
-│   ├── embeddings/       # Embedding-based deduplication
-│   ├── report/           # HTML report generator
-│   ├── utils/            # Cache, logger, metrics
-│   ├── config.py         # Central configuration
-│   ├── graph.py          # LangGraph pipeline
-│   └── main.py           # CLI entry point
-├── cache/                # Cached search results
-├── logs/                 # Execution logs
-├── reports/              # Generated HTML reports
-├── test_api.py           # API key connectivity test
-├── requirements.txt
-├── .env.example
-└── .env                  # Your keys (never commit this)
+websearch_benchmark/
+  benchmark/
+    questions/           Benchmark questions (JSON)
+    retrievers/          Search API clients (5 providers)
+    models/              LLM clients (OpenAI, Anthropic, Gemini, Perplexity)
+    embeddings/          Multi-backend embedding system (6 models)
+    agents/
+      search_evaluator   Every model scores search APIs
+      answer_agent       Every model answers from merged results
+      cross_evaluator    Every model judges every other model
+    report/
+      html_generator     Single-file HTML report with inline CSS
+    graph.py             LangGraph pipeline orchestration
+    config.py            Models, APIs, costs, settings
+    main.py              CLI entry point
+    utils/
+      cache              JSON file cache for search results
+      retry              Retry with exponential backoff for rate limits
+      json_parser        Robust JSON extraction from LLM output
+      metrics            Token, cost, and latency tracker
+  .github/workflows/     Security check (blocks API key leaks)
+  .githooks/             Local pre-commit hook (key detection)
+  .env.example           Template for API keys
+  requirements.txt       Python dependencies
 ```
+
+---
+
+## Rate Limit Handling
+
+The system handles rate limits at multiple levels:
+
+- **Per-provider semaphores** — limits concurrent API calls (OpenAI: 5, Gemini: 1, Anthropic: 1)
+- **Retry with exponential backoff** — all HTTP calls retry on 429/5xx errors
+- **Anthropic billing circuit breaker** — detects "credits exhausted" and stops all further calls
+- **Gemini retry** — 15s/30s/60s backoff on rate limit errors
+- **OpenAI/Anthropic SDKs** — have built-in retry logic
+
+---
+
+## Security
+
+Two layers prevent API key leaks:
+
+1. **Local pre-commit hook** (`.githooks/pre-commit`) — scans staged files before commit, blocks if keys found
+2. **GitHub Actions** (`.github/workflows/security-check.yml`) — scans on push/PR to main, verifies `.env` is gitignored
+
+---
+
+## Cost Estimate
+
+A typical run with 3 questions and 8 models:
+
+| Phase | API Calls | Estimated Cost |
+|---|---|---|
+| Search retrieval | 15 | ~$0.01 |
+| Search evaluation | 24 | ~$0.10 |
+| Model answers | 24 | ~$0.30 |
+| Cross-evaluation | 24 | ~$0.10 |
+| Embedding benchmark | 6 | ~$0.001 |
+| **Total** | **~93** | **~$0.50 - $2.00** |
+
+Cost varies based on which LLMs are enabled. GPT-5 is the most expensive ($0.94 per run alone).
