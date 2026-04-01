@@ -1,0 +1,106 @@
+name: Security Check — Block API Key Leaks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  secret-scan:
+    name: Scan for leaked secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for API keys in tracked files
+        run: |
+          echo "Scanning for potential API key leaks..."
+          PATTERNS=(
+            "sk-proj-"
+            "sk-ant-"
+            "pplx-"
+            "tvly-"
+            "AIza"
+            "sk-or-"
+            "OPENAI_API_KEY=sk-"
+            "ANTHROPIC_API_KEY=sk-"
+            "PERPLEXITY_API_KEY=pplx-"
+            "BRAVE_API_KEY="
+            "TAVILY_API_KEY=tvly-"
+            "SERPAPI_API_KEY="
+            "GEMINI_API_KEY=AIza"
+          )
+
+          FOUND=0
+          for pattern in "${PATTERNS[@]}"; do
+            MATCHES=$(grep -rn "$pattern" --include="*.py" --include="*.json" --include="*.yml" --include="*.yaml" --include="*.toml" --include="*.cfg" --include="*.txt" --include="*.md" . \
+              | grep -v ".env.example" \
+              | grep -v ".github/workflows" \
+              | grep -v "node_modules" \
+              || true)
+            if [ -n "$MATCHES" ]; then
+              echo "LEAKED KEY PATTERN FOUND: $pattern"
+              echo "$MATCHES"
+              FOUND=1
+            fi
+          done
+
+          if [ "$FOUND" -eq 1 ]; then
+            echo ""
+            echo "BLOCKED: API keys detected in source files."
+            echo "Remove them and use .env (which is in .gitignore)."
+            exit 1
+          fi
+
+          echo "No API keys found in source files."
+
+      - name: Verify .env is gitignored
+        run: |
+          if git ls-files --cached --error-unmatch .env 2>/dev/null; then
+            echo "BLOCKED: .env is tracked by git. Run: git rm --cached .env"
+            exit 1
+          fi
+          echo ".env is properly gitignored."
+
+      - name: Verify no cache/reports/logs committed
+        run: |
+          TRACKED=$(git ls-files cache/ reports/ logs/ 2>/dev/null || true)
+          if [ -n "$TRACKED" ]; then
+            echo "BLOCKED: cache/reports/logs files are tracked:"
+            echo "$TRACKED"
+            echo "Run: git rm --cached -r cache/ reports/ logs/"
+            exit 1
+          fi
+          echo "No cache/reports/logs in tracked files."
+
+  lint:
+    name: Python syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax check all Python files
+        run: |
+          python -c "
+          import ast, os, sys
+          errors = []
+          for root, dirs, files in os.walk('benchmark'):
+              dirs[:] = [d for d in dirs if d != '__pycache__']
+              for f in files:
+                  if f.endswith('.py'):
+                      path = os.path.join(root, f)
+                      try:
+                          ast.parse(open(path).read())
+                      except SyntaxError as e:
+                          errors.append(f'{path}: {e}')
+          if errors:
+              for e in errors:
+                  print(f'ERROR: {e}')
+              sys.exit(1)
+          print(f'All Python files OK')
+          "

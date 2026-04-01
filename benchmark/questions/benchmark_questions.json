@@ -1,0 +1,29 @@
+{
+  "version": "2.0",
+  "description": "Benchmark questions for web search quality evaluation",
+  "questions": [
+    {
+      "id": "GEO_001",
+      "topic": "geopolitics",
+      "question": "What are the latest developments and positions on a ceasefire in the 2026 Iran–US/Israel conflict, including claims that Iran requested a ceasefire, Iran’s official response, and the conditions or demands for ending hostilities?"
+    },
+    {
+      "id": "SPO_001",
+      "topic": "sports",
+      "question": "How has the introduction of technology like VAR (Video Assistant Referee) changed decision-making in professional football (soccer)?"
+    },
+    {
+      "id": "TEC_001",
+      "topic": "technology",
+      "question": "What happened in the recent leak of Anthropic’s Claude AI source code, and what are the potential security and industry impacts?"
+    }
+  ],
+  "_disabled_questions": [
+    {"id": "GEO_002", "topic": "geopolitics", "question": "What are the geopolitical implications of control over the Arctic as ice melts due to climate change?"},
+    {"id": "GEO_003", "topic": "geopolitics", "question": "How do regional conflicts in the Middle East influence global energy markets and international alliances?"},
+    {"id": "SPO_002", "topic": "sports", "question": "What factors contribute to a country's dominance in the Olympics, beyond just investment in sports facilities?"},
+    {"id": "SPO_003", "topic": "sports", "question": "How has the globalization of leagues like the NBA or Premier League impacted local sports cultures?"},
+    {"id": "TEC_002", "topic": "technology", "question": "How is 5G technology expected to transform industries beyond telecommunications?"},
+    {"id": "TEC_003", "topic": "technology", "question": "In what ways can blockchain technology disrupt traditional financial and supply chain systems?"}
+  ]
+}

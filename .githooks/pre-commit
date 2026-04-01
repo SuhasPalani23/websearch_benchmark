@@ -1,0 +1,22 @@
+#!/bin/bash
+# Pre-commit hook: block commits containing API keys
+
+echo "Scanning staged files for API keys..."
+
+PATTERNS="sk-proj-[a-zA-Z0-9]|sk-ant-[a-zA-Z0-9]|pplx-[a-zA-Z0-9]|tvly-[a-zA-Z0-9]|AIzaSy[a-zA-Z0-9]"
+
+# Scan staged changes, exclude hook files, workflows, and .env.example
+LEAKED=$(git diff --cached --diff-filter=ACM -U0 \
+  -- . ':!.githooks/*' ':!.github/*' ':!.env.example' \
+  | grep -E "$PATTERNS" || true)
+
+if [ -n "$LEAKED" ]; then
+    echo ""
+    echo "COMMIT BLOCKED: Potential API key found in staged changes:"
+    echo "$LEAKED"
+    echo ""
+    echo "Remove the key and use .env instead."
+    exit 1
+fi
+
+echo "No keys found. Commit OK."
